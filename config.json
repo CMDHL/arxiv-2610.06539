@@ -1,0 +1,145 @@
+{
+  "road": {
+    "lane_count": 3,
+    "lane_width_m": 3.6,
+    "road_length_m": 1500.0,
+    "ego_center_y_min_m": -3.6,
+    "ego_center_y_max_m": 3.6
+  },
+  "vehicle": {
+    "wheelbase_m": 2.8,
+    "rear_axle_to_cg_m": 1.4,
+    "length_m": 4.7,
+    "width_m": 1.9,
+    "speed_min_mps": 0.0,
+    "speed_max_mps": 25.0,
+    "accel_min_mps2": -4.0,
+    "accel_max_mps2": 2.2,
+    "lateral_accel_max_mps2": 2.2,
+    "steering_max_rad": 0.34,
+    "steering_rate_max_radps": 0.38
+  },
+  "traffic": {
+    "seed": 20250722,
+    "seed_step": 1,
+    "npc_count": 18,
+    "desired_speed_min_mps": 12.0,
+    "desired_speed_max_mps": 21.0,
+    "idm_time_headway_s": 1.5,
+    "idm_min_gap_m": 3.0,
+    "idm_max_accel_mps2": 1.4,
+    "idm_comfort_brake_mps2": 2.0,
+    "idm_delta": 4.0,
+    "population_behind_m": 180.0,
+    "population_ahead_m": 420.0,
+    "placement_jitter_fraction": 0.08,
+    "surrounding_forward_m": 120.0,
+    "surrounding_rear_m": 40.0
+  },
+  "svc": {
+    "tau_vertical_s": 5.0,
+    "tau_scc_s": 7.0,
+    "k_a": 0.0,
+    "k_omega": 0.0,
+    "k_ac": 1.0,
+    "k_vc": 5.0,
+    "k_omega_c": 10.0,
+    "k_g_vis": 0.0,
+    "k_omega_vis": 10.0,
+    "gravity_mps2": 9.81,
+    "integration_substep_s": 0.05
+  },
+  "passenger": {
+    "name": "Alice",
+    "importance_lambda": 1.0
+  },
+  "mpc": {
+    "method": "vam",
+    "dt_s": 0.25,
+    "horizon_steps": 40,
+    "method_weights": {
+      "vm": {
+        "w_speed": 0.25,
+        "w_sickness": 0.25,
+        "w_acceleration": 0.0,
+        "w_ttc": 0.5
+      },
+      "v": {
+        "w_speed": 1.0,
+        "w_sickness": 0.0,
+        "w_acceleration": 0.0,
+        "w_ttc": 0.0
+      },
+      "va": {
+        "w_speed": 0.25,
+        "w_sickness": 0.0,
+        "w_acceleration": 0.25,
+        "w_ttc": 0.5
+      },
+      "vam": {
+        "w_speed": 0.16666666666666666,
+        "w_sickness": 0.16666666666666666,
+        "w_acceleration": 0.16666666666666666,
+        "w_ttc": 0.5
+      }
+    },
+    "max_abs_yaw_rad": 0.55,
+    "feasibility_tolerance": 0.03,
+    "control_blocks": 4,
+    "solver_ftol": 1e-05,
+    "solver_fd_step": 0.0001,
+    "solver_constraint_tolerance": 1e-05,
+    "max_solver_evaluations": 80,
+    "headway_max_distance_m": 100.0,
+    "ttc_cost_threshold_s": 5.0
+  },
+  "safety_override": {
+    "enabled": true,
+    "trigger_ttc_s": 1.5,
+    "time_headway_s": 2.0,
+    "min_gap_m": 4.0,
+    "idm_accel_mps2": 1.0,
+    "comfort_brake_mps2": 2.5,
+    "lateral_buffer_m": 0.75,
+    "road_margin_m": 0.65,
+    "lookahead_time_s": 1.0,
+    "min_lookahead_m": 8.0,
+    "override_horizon_s": 1.5
+  },
+  "simulation": {
+    "duration_s": null,
+    "dt_s": 0.25,
+    "ego_initial_x_m": 0.0,
+    "ego_initial_lane": 1,
+    "ego_initial_speed_mps": 16.0,
+    "experiment_root": "experiments",
+    "status_update_period_frames": 1
+  },
+  "preference_alignment": {
+    "enabled": true,
+    "methods": [
+      "vam",
+      "va",
+      "vm"
+    ],
+    "update_interval_trajectories": 8,
+    "informative_weight_samples": 512,
+    "emotion_tie_tolerance": 1e-09,
+    "feature_difference_tolerance": 1e-08,
+    "prior_mean": 0.0,
+    "prior_std": 1.0,
+    "mcmc_chains": 4,
+    "mcmc_burn_in": 1000,
+    "mcmc_samples": 2000,
+    "mcmc_thin": 2,
+    "proposal_std": 0.3,
+    "replay_seed": 20260729,
+    "session_state_filename": "session_state.json"
+  },
+  "evaluation": {
+    "enabled": false,
+    "runs_after_update": 0,
+    "seed": 30300000,
+    "seed_step": 1
+  }
+}
