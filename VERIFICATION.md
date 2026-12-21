@@ -100,4 +100,55 @@ Two additional controls on the rebuilt executable used the same seed and compare
 
 For Bob, copying the final `run_config.json` weights into the temporary configuration introduced the difference. The launch acceleration coefficient was `0.20822483371843278`. The recorder reads and rewrites the configuration when saving after-weights in [recording.cpp](cpp/src/recording.cpp). An isolated Boost.JSON 1.90 serialize/parse test using the default parser reproduced the change to `0.2082248337184328`. Even the matching run's final JSON contains this latter value. For Zoey, passing already normalized coefficients through CLI normalization again changed all three values. Launching a fresh learning session from the update row also reproduced that perturbed trajectory. The first NPC motion differences in the two controls occurred at 2.00 and 0.75 s respectively. Initial traffic matched.
 
-These tests demonstrate sensitivity to last-bit input differences. They do not establish the cause of the earlier Linux result. The Linux per-frame outputs were unavailable for this comparison. Use the README's `--first` check on that build to identify the first differing logged field and compare initial traffic before attributing the change to random draws or optimization. The 33 cases cover a small subset of the 10,476 episodes. No per-run executable digest was recovered for the original experiments.
+These tests demonstrate sensitivity to last-bit input differences. They do not establish the cause of the earlier Linux result. In a subsequent Linux trial with Alice-high and seed 20250722, the first differing logged field (excluding solve time) was `ego_x_m` at 0.25 s for VA and 2 s for both VAM and VM. For VM at 2 s, the archived position was 31.9999683 m and the Linux position was 32.0000326 m. VM completed 60 s without the historical collision. The first logged difference does not identify the numerical cause. The 33 cases cover a small subset of the 10,476 episodes. No per-run executable digest was recovered for the original experiments.
+
+## Experiment logic
+
+VAM learns speed, MISC and acceleration weights. VA drops MISC and VM drops acceleration from the learned objective. The passenger emotion rules stay the same. Each method runs Alice, Bob and Zoey at low, medium and high susceptibility, giving **27 independent sessions**.
+
+Each session starts with uniform weights on the active preference features. Their combined MPC weight is 0.5 and TTC has a fixed weight of 0.5. Each episode lasts up to 60 s with 0.25 s steps, a 40-step MPC horizon and four command blocks.
+
+1. Evaluate the initial weights on seeds 30300000–30300003.
+2. Simulate eight learning episodes. The 256 learning seeds per session run from 20250722 through 20250977.
+3. Select informative episode pairs, label them by mean passenger emotion and update the posterior from all comparisons accumulated so far. A collision ends an episode early. Its cumulative features are rescaled to 60 s and it remains eligible for learning.
+4. Evaluate the new weights on the same four evaluation seeds. Evaluation episodes never enter the learning buffer. Repeat steps 2–4 for 32 updates.
+
+The full protocol has 27 × 256 = 6,912 learning episodes and 27 × 33 × 4 = 3,564 evaluation episodes. During learning, the sampler uses 1,000 burn-in iterations and 2,000 retained draws per chain. The separate VAM diagnostic uses 2,000 burn-in iterations and 4,000 retained draws. Both use four chains and thinning by two.
+
+| Question | Source |
+|---|---|
+| Which settings and scenarios are launched? | [config.json](config.json) and [run.py](tools/run.py) |
+| When do evaluation, learning and updates happen? | [cli.cpp](cpp/src/cli.cpp), `run_cli` |
+| How do the vehicle, traffic, SVC/AM2, MPC and supervisor interact? | [core.cpp](cpp/src/core.cpp), starting at `run_one`, and [passenger rules](cpp/src/passengers/) |
+| How are pairs selected and weights learned? | [session.cpp](cpp/src/session.cpp), `commit_trajectory` and `sample_posterior` |
+| How are metrics recorded and aggregated? | [recording.cpp](cpp/src/recording.cpp), [analyze_experiment.py](tools/analyze_experiment.py), [tables.py](tools/tables.py) and [safety.py](tools/safety.py) |
+| How is the post-hoc diagnostic computed? | [diagnostics.py](tools/diagnostics.py) and [mcmc_proposal_sensitivity.py](tools/mcmc_proposal_sensitivity.py) |
+
+In `learning_trajectories.csv`, the weight columns give post-episode values. To identify the weights used to drive an episode, look up its `weight_version` in `weights_by_update.csv`. The runner keeps each session in one process so learned weights pass directly to the next batch. Re-entering rounded weights can change a trajectory.
+
+The runner calls `analyze_experiment.py` after each method. Under `experiments/full/<method>/analysis/`, see `convergence_summary.csv` for changes over the last three updates, `preference_pairs.csv` for selected comparisons and `evaluation_runs.csv` for individual evaluation results. The session directories under `passengers/` contain the raw trajectory logs. The top-level run manifest records commands and source, configuration and executable hashes. It may include absolute local paths.
+
+For a short trial after [setup](README.md#setup), run `python tools/run.py all --session alice_high --runs 8 --out experiments/trial`. This runs 48 episodes with one update per method. The paper tables require the full experiment.
+
+## Optional checks using archived data
+
+These commands are independent of the full experiment. To regenerate tables and diagnostics from the compact archive or inspect five historical traces, run
+
+```sh
+python tools/tables.py
+python tools/diagnostics.py
+python tools/traces.py
+```
+
+To replay the 864 posterior updates conditional on archived comparisons or test selected closed-loop cases against archived fingerprints, use
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j 4
+ctest --test-dir build --output-on-failure
+python tools/replay.py --jobs 4
+python tools/closed_loop.py --first --out experiments/first
+python tools/closed_loop.py --out experiments/sample
+```
+
+To inspect an existing short trial, run `python tools/closed_loop.py --first --check experiments/trial`. The two closed-loop checks cover three and 33 cases respectively and exit nonzero on a mismatch. The 33-case sample includes three isolated replays at archived weights. See [the sampling procedure](#sampling-and-references).
