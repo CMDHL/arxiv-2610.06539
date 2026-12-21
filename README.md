@@ -2,7 +2,7 @@
 
 Companion code and compact simulation records for [Zhongyu Mo, Shanting Wang, Huaijin Hu and Andreas A. Malikopoulos, arXiv:2610.06539v1](https://arxiv.org/abs/2610.06539v1).
 
-**Start with the archived results.** Tables I–V and the post-hoc MCMC diagnostics reproduce at the precision printed in the paper. The C++ sampler reproduces all 864 updates from the saved comparisons with libc++. Fresh closed-loop simulations can diverge across platforms, including collision outcomes. See [verification and limitations](VERIFICATION.md).
+**Start with the archived results.** Tables I–V and the post-hoc MCMC diagnostics reproduce at the precision printed in the paper. The C++ sampler reproduces all 864 updates from the saved comparisons with libc++. On the original Intel Mac, both the historical executable and a clean rebuild matched 33 archived closed-loop cases, including both VM collisions. The Linux rebuild missed the learning collision. See [verification and limitations](VERIFICATION.md).
 
 ## Recompute the paper results
 
@@ -43,6 +43,19 @@ python tools/replay.py --jobs 4
 ```
 
 The replay starts with uniform preferences and passes each cumulative set of feature differences into the original C++ posterior sampler. It checks all three effective preference coefficients and chain-averaged acceptance for every update. Expected with the tested toolchain is 864/864 within an absolute tolerance of 1e-10. A different standard library can change normal draws even with the same seed.
+
+## Compare short closed-loop runs
+
+After building, use a new output directory for each command. These checks need only the Python standard library and the simulator.
+
+```sh
+python3 tools/closed_loop.py --first --out experiments/first
+python3 tools/closed_loop.py --out experiments/sample
+```
+
+The first command runs Alice-high seed 20250722 in all three methods. The second runs 33 cases, including the first online update per method and three isolated replays at archived weights. Use `--binary PATH` to test another trusted executable. To inspect an existing Alice-high trial from `tools/run.py` without rerunning it, use `python3 tools/closed_loop.py --first --check experiments/trial`.
+
+The check exits nonzero on a mismatch. It compares recorded values exactly except solver wall time. For the five bundled traces it reports the first differing simulation field and time. The [Intel Mac results and sensitivity tests](VERIFICATION.md#intel-mac-closed-loop-check) explain how to interpret differences.
 
 ## Run new experiments
 

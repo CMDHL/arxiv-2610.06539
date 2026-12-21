@@ -54,3 +54,50 @@ For seed 20250722, the three methods had matching original and rebuilt run setti
 | VM | 16.078 | 15.916 |
 
 The Linux VM episode completed 60 s without the historical collision. The cross-platform cause has not been isolated. Standard-library random draws and numerical solver trajectories are potential sources of variation. Use the archived inputs to verify published numbers and report new simulations with their own build and run provenance.
+
+## Intel Mac closed-loop check
+
+On 21 December 2026, both the historical executable and a clean Release build of `d0604e8` matched **33/33** archived cases on the original Intel Mac. Each comparison covered 7,602 rows of `simulation_log.csv`, including the initial states. Only `mpc_solve_time_s` was excluded. No other logged field differed at any time. The NPC metadata, NPC motion logs and predicted MPC trajectories also matched byte for byte. The simulation CSV stores up to ten significant digits, and the two geometry CSVs store up to seven. These comparisons cannot detect differences below the recorded precision.
+
+| Alice-high learning seed 20250722 | Archived mean speed (m/s) | Historical executable | Release rebuild | Outcome on all three |
+|---|---:|---:|---:|---|
+| VAM | 19.410003818 | 19.410003818 | 19.410003818 | 60 s, completed |
+| VA | 19.417165324 | 19.417165324 | 19.417165324 | 60 s, completed |
+| VM | 16.077736176 | 16.077736176 | 16.077736176 | 15.5 s, collision with NPC 13 |
+
+At 15.25 s the VM trace shows 0.01641467453 m clearance and no feasible supervisor candidate. At 15.5 s clearance reaches zero. Both runs kept the episode eligible and selected its comparison with seed 20250726, which was preferred. The other archived collision also recurred at 16.75 s with NPC 2 in the isolated VM version 20 case.
+
+### Sampling and references
+
+- Per executable, 30 episodes ran in three fresh Alice-high sessions. Each method used learning seeds 20250722–20250729, four workers, an update after episode eight and one evaluation at seed 30300000 before and after the update. The first 24 ordered pairs, their labels and feature differences, all three sets of updated weights and the acceptance rates matched exactly.
+- Three single episodes used the archived update coefficients from `weights_by_update.csv`. VAM used Bob-high seed 20250872 at version 18 and Zoey-high seed 20250777 at version 6. VM used Alice-high seed 30300000 at version 20. The CLI ran each as a new one-episode session with learning disabled in a temporary configuration. The CLI normalizes the supplied coefficients once, as the original session does when launching a trajectory after an update. The versions identify the historical inputs. These tests did not regenerate the preceding updates or the evaluation schedule.
+- The reference files came directly from the three historical experiment directories at `d478ad96c`, indexed by method, session, seed and launch version. All five bundled simulation logs matched those source files byte for byte. All 33 durations, collision outcomes and mean emotions, the three reward features for each of the 26 learning cases and the remaining metrics in the seven evaluation records matched the compact CSVs. Maximum absolute numeric error was zero for each executable.
+- [data/closed_loop.csv](data/closed_loop.csv) contains SHA-256 fingerprints computed from the historical files. [tools/closed_loop.py](tools/closed_loop.py) hashes the ordered simulation rows as compact JSON with string values, the NPC metadata plus a newline and the initial NPC row, and the raw NPC and MPC CSVs. A fingerprint difference can also reflect formatting. For cases without bundled logs the hashes identify the affected file only.
+
+### Build and independent checks
+
+The test machine used an Intel Core i7-1068NG7, macOS 26.5.2, SDK 26.5, CMake 3.27.0, Apple Clang 21.0.0.21000101, libc++, Boost 1.90.0 and NLopt 2.11.0. The simulator target used C++20, `-O3 -DNDEBUG`. The historical build cache recorded the same compiler version, SDK and Release profile. Both executables linked to the same installed NLopt library. The original and release Git trees for `cpp/` and the blobs for `config.json` matched.
+
+| Artifact | SHA-256 |
+|---|---|
+| Historical executable | `3a3182c6f600ef537c2bc6f615af8f2fd840078a72ed2691174b42077eea76fc` |
+| Ordinary rebuild used for the comparisons | `6bd3544ddae7dc3efa2bc2ee9dbc8af43219fc458d21d8ca275f02e9d66d2398` |
+| Configuration | `210947fbe40cdb476e18001235b3b77d7d577a22cc57b5e1280a75054b56971d` |
+| Loaded NLopt library on the test machine | `48df84f290424f7c4873563d9c22a8bac88021a768f9de7b8c6a39b6ae0e15f2` |
+
+Only the core, session and recording objects differed among the ten objects linked into the executable. Each contained an absolute source path. A separate diagnostic build added only `-ffile-prefix-map=<release-root>=<historical-source-root>`, using the original source prefix from the cache. Its executable matched the historical binary byte for byte. No simulator source changed. The ordinary binary digest depends on checkout location.
+
+The archived table checks, all five trace checks and the VAM diagnostics passed with Python 3.11.9, NumPy 2.3.5 and pandas 2.2.3. Worst R-hat was 1.004795 and minimum ESS was 491.832492. The C++ replay matched 864/864 updates with zero maximum absolute error across the three coefficients and acceptance rate. That comparison used Python 3.11.9 and NumPy 2.4.3.
+
+### Sensitivity to the launch weights
+
+Two additional controls on the rebuilt executable used the same seed and compared the initial `--stream-json` configurations. Apart from the output directory, only the indicated weight values differed. A ULP here is one step between adjacent representable doubles.
+
+| VAM control | Input difference | First difference in simulation CSV | Mean speed, reference → control (m/s) |
+|---|---|---|---:|
+| Bob-high 20250872 | Acceleration weight +1 ULP | 1.75 s, lateral position 0.01025262218 → 0.01025262215 m | 19.170708 → 20.240574 |
+| Zoey-high 20250777 | Speed, sickness and acceleration weights each +1 ULP | 0.50 s, lateral position −0.001708663906 → −0.001708663905 m | 19.317572 → 15.426832 |
+
+For Bob, copying the final `run_config.json` weights into the temporary configuration introduced the difference. The launch acceleration coefficient was `0.20822483371843278`. The recorder reads and rewrites the configuration when saving after-weights in [recording.cpp](cpp/src/recording.cpp). An isolated Boost.JSON 1.90 serialize/parse test using the default parser reproduced the change to `0.2082248337184328`. Even the matching run's final JSON contains this latter value. For Zoey, passing already normalized coefficients through CLI normalization again changed all three values. Launching a fresh learning session from the update row also reproduced that perturbed trajectory. The first NPC motion differences in the two controls occurred at 2.00 and 0.75 s respectively. Initial traffic matched.
+
+These tests demonstrate sensitivity to last-bit input differences. They do not establish the cause of the earlier Linux result. The Linux per-frame outputs were unavailable for this comparison. Use the README's `--first` check on that build to identify the first differing logged field and compare initial traffic before attributing the change to random draws or optimization. The 33 cases cover a small subset of the 10,476 episodes. No per-run executable digest was recovered for the original experiments.
